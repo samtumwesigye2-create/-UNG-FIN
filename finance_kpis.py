@@ -9,6 +9,7 @@ from app import auth
 router = APIRouter(prefix='/v1/kpis', tags=['Supply Chain Finance KPIs'])
 DB = os.getenv('DATABASE_URL', '')
 NOVA_BASE_URL = os.getenv('NOVA_BASE_URL', 'https://ung-nova-production.up.railway.app').rstrip('/')
+NOVA_SERVICE_TOKEN = os.getenv('NOVA_SERVICE_TOKEN', '').strip()
 
 
 def conn():
@@ -77,14 +78,16 @@ def publish(authorization: str | None = Header(None)):
     observations = snap.get('observations') or []
     if not observations:
         return {'status': 'no-data', 'inserted': 0, 'snapshot': snap}
+    if not NOVA_SERVICE_TOKEN:
+        raise HTTPException(503, 'nova_service_identity_not_configured')
     req = urllib.request.Request(
         NOVA_BASE_URL + '/v1/supply-chain/observations/bulk',
         data=json.dumps({'observations': observations}, default=str).encode(),
         method='POST',
         headers={
             'Content-Type': 'application/json',
-            'X-UNG-Permissions': 'nova.datasets.write',
-            'User-Agent': 'UNG-MIDAS/0.3.1'
+            'Authorization': f'Bearer {NOVA_SERVICE_TOKEN}',
+            'User-Agent': 'UNG-MIDAS/0.5.0'
         }
     )
     try:
